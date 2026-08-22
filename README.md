@@ -101,7 +101,7 @@ python run_tdc_leaderboard.py --task bbb_martins --epochs 60 --batch_size 32
 ```
 Weights for each fold will be saved automatically in the ./result/<task_name>/ directory (e.g., best_fold1.pt).
 
-The training pipeline automatically caches the processed dataset as cached_admet_22_with_fp.pt in the ./data/ directory after the first run. If you encounter issues with data downloading or preprocessing, you can download the pre-packaged dataset cache and detailed dataset descriptions from our Google Drive repository: GNN-ASE Dataset & Weights. This folder contains all TDC benchmark datasets used in our experiments, pre-processed and ready for training.
+The training pipeline automatically caches the processed dataset as cached_admet_22_with_fp.pt in the ./data/ directory after the first run. If you encounter issues with data downloading or preprocessing, you can download the pre-packaged dataset cache and detailed dataset descriptions from our Google Drive repository: [GNN-ASE Dataset & Weights](https://drive.google.com/drive/folders/1MVYp9lC_13_B_eZ4yaoT3lbyhJtxB1ae?usp=drive_link). This folder contains all TDC benchmark datasets used in our experiments, pre-processed and ready for training.
 
 ### Step 3.3: Direct Evaluation using Pre-trained Weights (Fast Track)
 For reviewers or researchers wishing to bypass the computationally expensive training process, pre-trained weights can be evaluated directly.
@@ -113,7 +113,7 @@ python test_model.py
 ```
 (Note: Modify the TEST_DATA_CSV, MODEL_WEIGHT, and TASK variables inside test_model.py to point to your specific files).
 
-To skip training entirely, you can download the pre-trained model weights for all TDC benchmark tasks from our Google Drive repository: GNN-ASE Dataset & Weights. Place the downloaded .pt files into the corresponding ./result/<task_name>/ directories (e.g., ./result/bbb_martins/best_fold1.pt), and then run test_model.py or any of the experiment scripts directly.
+To skip training entirely, you can download the pre-trained model weights for all TDC benchmark tasks from our Google Drive repository: [GNN-ASE Dataset & Weights](https://drive.google.com/drive/folders/1MVYp9lC_13_B_eZ4yaoT3lbyhJtxB1ae?usp=drive_link). Place the downloaded .pt files into the corresponding ./result/<task_name>/ directories (e.g., ./result/bbb_martins/best_fold1.pt), and then run test_model.py or any of the experiment scripts directly.
 
 ### Step 3.4: High-Throughput CNS Virtual Screening
 
