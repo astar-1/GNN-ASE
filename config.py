@@ -312,7 +312,7 @@ TASK_SPECIFIC_PARAMS = {
         'head_depth': 2,
         'gamma': 1.5,
         'disable_uncertainty': True,
-        'phys_weight': 0.00,
+        'phys_weight': 0.1,
         'aux_tasks': ['cyp2d6_substrate_carbonmangels', 'cyp3a4_substrate_carbonmangels'],
     },
     'cyp2d6_substrate_carbonmangels': {
