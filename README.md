@@ -92,30 +92,27 @@ python prepare_broad_repurposing_data.py
 
 *Output: Generates `broad_screening_ready.csv`, which is required for Step 3.4.*
 
-### Step 3.2: Model Training from Scratch
-
+Step 3.2: Model Training from Scratch
 To train the model on the TDC leaderboard tasks using our 5-run, 5-fold cross-validation scheme:
 
-```bash
+bash
 python run_tdc_leaderboard.py --task bbb_martins --epochs 60 --batch_size 32
+--task: Specify the task name (e.g., bbb_martins, caco2_wang, lipophilicity_astrazeneca).
 
-```
+Weights for each fold will be saved automatically in the ./result/<task_name>/ directory (e.g., best_fold1.pt).
 
-* `--task`: Specify the task name (e.g., `bbb_martins`, `caco2_wang`, `lipophilicity_astrazeneca`).
-* Weights for each fold will be saved automatically in the `./result/<task_name>/` directory (e.g., `best_fold1.pt`).
+The training pipeline automatically caches the processed dataset as cached_admet_22_with_fp.pt in the ./data/ directory after the first run. If you encounter issues with data downloading or preprocessing, you can download the pre-packaged dataset cache and detailed dataset descriptions from our Google Drive repository: GNN-ASE Dataset & Weights. This folder contains all TDC benchmark datasets used in our experiments, pre-processed and ready for training.
 
-### Step 3.3: Direct Evaluation using Pre-trained Weights (Fast Track)
+Step 3.3: Direct Evaluation using Pre-trained Weights (Fast Track)
+For reviewers or researchers wishing to bypass the computationally expensive training process, pre-trained weights can be evaluated directly.
 
-**For reviewers or researchers wishing to bypass the computationally expensive training process**, pre-trained weights can be evaluated directly.
+Ensure your trained weights are placed in the correct directory (e.g., ./result/bbb_martins/best_fold1.pt). We provide a dedicated script to load these weights and predict on any custom .csv file containing a smiles column:
 
-Ensure your trained weights are placed in the correct directory (e.g., `./result/bbb_martins/best_fold1.pt`). We provide a dedicated script to load these weights and predict on any custom `.csv` file containing a `smiles` column:
-
-```bash
+bash
 python test_model.py
+(Note: Modify the TEST_DATA_CSV, MODEL_WEIGHT, and TASK variables inside test_model.py to point to your specific files).
 
-```
-
-*(Note: Modify the `TEST_DATA_CSV`, `MODEL_WEIGHT`, and `TASK` variables inside `test_model.py` to point to your specific files).*
+To skip training entirely, you can download the pre-trained model weights for all TDC benchmark tasks from our Google Drive repository: GNN-ASE Dataset & Weights. Place the downloaded .pt files into the corresponding ./result/<task_name>/ directories (e.g., ./result/bbb_martins/best_fold1.pt), and then run test_model.py or any of the experiment scripts directly.
 
 ### Step 3.4: High-Throughput CNS Virtual Screening
 
