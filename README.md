@@ -1,193 +1,267 @@
-Based on the screenshot you provided, your GitHub repository is named **`GNN-ASE`**, and it contains all the specific experiment scripts we formatted.
+# SCAGE
+[![python](https://badge.ttsalpha.com/api?icon=python&label=python&status=3.10.8)](https://example.com)  [![pytorch](https://badge.ttsalpha.com/api?icon=pytorch&label=pytorch&status=2.1.2&color=yellow)](https://example.com)  [![cuda](https://badge.ttsalpha.com/api?icon=nvidia&label=cuda&status=12.1&color=green)](https://example.com)
 
-Here is the complete, plain-text Markdown content. You can copy everything inside the code block below and paste it directly into that GitHub editor window.
+## Project Overview
 
-```markdown
-# GNN-ASE: Manifold-Constrained Feature Engineering Framework for ADMET Prediction
+The major challenges in the advance of drug development are frequent structure-activity cliffs and unknown drug properties that are expensive and time-consuming to estimate, causing a large number of failures and heavily unavoidable costs in the clinical phases. In this work, we propose  the self-conformation-aware Graph Transformer (SCAGE), an innovative deep learning architecture for molecular property prediction that is pre-trained with the conformation knowledge from 5~ million drug-like compounds, adaptively learning the generalized representations for a diversity of downstream tasks. Notably, we introduce a multi-task pretraining framework, termed M4, which includes four supervised and unsupervised tasks, covering from molecular structures to functions. This approach enables us to learn comprehensive conformation-aware prior knowledge, thereby boost the generalization of SCAGE on a variety of molecular property tasks. Moreover, we design a data-driven Multi-scale Conformational Learning module that effectively and directly guide the model in understanding and representing atomic relationships from molecular conformation scale, eliminating the manually designed inductive biases in existing methods. We show that SCAGE achieves significant performance improvements on 9 molecular property and 30 structure-activity cliff benchmarks. Case studies demonstrate that SCAGE accurately capture crucial functional groups at atomic level that are closely associated with the molecular activity, providing valuable insights in uncovering quantitative structure-activity relationships (QSAR). Overall, we anticipate that SCAGE offers a novel and reliable perspective for revealing the rules of structure-activity relationships, thereby accelerating progress in drug discovery.
 
-This repository provides the official implementation for the **Manifold-Constrained Feature Engineering Framework (MFEF)**, implemented here as **GNN-ASE** (Graph Neural Network with Abraham Solvation Engine). It is a graph neural network system constrained by physical and thermodynamic laws designed for accurate, robust, and generalizable multi-task ADMET (Absorption, Distribution, Metabolism, Excretion, and Toxicity) property predictions.
+![framework](./imgs/scage.png)
 
-This codebase contains all necessary scripts to train the model, perform high-throughput virtual screening, and completely reproduce the figures and experiments presented in the associated Nature Communications manuscript.
+## Installation
 
----
+### 1. Cloning the Project
 
-## 1. System Requirements & Installation
-
-We highly recommend using `conda` to construct the virtual environment to prevent package conflicts.
-
-### Dependencies
-* **Python** >= 3.8
-* **PyTorch** >= 1.13.0
-* **PyTorch Geometric (PyG)** >= 2.3.0
-* **RDKit** >= 2023.03.1
-* **TDC (Therapeutics Data Commons)** >= 0.4.1
-* **Data Processing & Visualization:** `pandas`, `numpy`, `scipy`, `scikit-learn`, `matplotlib`, `seaborn`, `plotly`, `tqdm`
-
-### Installation Guide
-```bash
-conda create -n gnn_ase python=3.9 -y
-conda activate gnn_ase
-
-# Install PyTorch (ensure the CUDA version matches your hardware, e.g., cu117)
-conda install pytorch torchvision torchaudio pytorch-cuda=11.7 -c pytorch -c nvidia
-
-# Install PyTorch Geometric and RDKit
-conda install pyg -c pyg
-conda install rdkit -c conda-forge
-
-# Install remaining dependencies
-pip install PyTDC pandas scikit-learn seaborn plotly tqdm
-
-```
-
----
-
-## 2. Directory Structure
-
-```text
-├── config.py                          # Global hyperparameters, environments, and task mappings
-├── data_processor.py                  # Feature extractor (3D coordinates, graph edges, Morgan FPs)
-├── model.py                           # Core network (E3GNN, Abraham Solvation Engine, Interaction layers)
-├── conv_layer.py                      # Graph Isomorphism Network (GIN) node layer implementations
-├── utils.py                           # Custom constrained loss functions (Variance margin, cycle consistency)
-│
-├── run_tdc_leaderboard.py             # Official TDC benchmark training pipeline (5x5 cross-validation)
-├── test_model.py                      # Custom script to load pre-trained weights and evaluate new .csv datasets
-│
-├── prepare_broad_repurposing_data.py  # Data parser for the Broad Institute Drug Repurposing Hub
-├── cns_screen.py                      # High-throughput Central Nervous System (CNS) virtual screening logic
-│
-├── experiment_calibration.py          # Figure: Surrogate calibration vs. Experimental / RDKit baselines
-├── experiment_sankey.py               # Figure: Sankey diagram for thermodynamic information flow
-├── experiment_bio.py                  # Figure: Case A/B scatter plots for biological boundary constraints
-├── experiment_env_visualization.py    # Figure: Radar and split-violin charts for environment affinity
-├── experiment_explaination.py         # Figure: Deletion tests, AUROC interpretability vs GIN baselines
-├── experiment_physics_anchor.py       # Figure: Physical descriptor extraction and alignment checks
-├── experiment_radar_visualization.py  # Figure: Mechanism mapping for specific CNS candidates
-│
-├── data/                              # Directory for raw data (TDC benchmarks, Broad Hub txt files)
-└── result/                            # Directory containing pre-trained weights (e.g., result/bbb_martins/best_fold1.pt)
-
-```
-
----
-
-## 3. Step-by-Step Execution Guide
-
-To reproduce the findings or evaluate the model, please follow the execution sequence below.
-
-### Step 3.1: Data Preprocessing (Mandatory First Step)
-
-Before running training or virtual screening, the raw datasets must be processed.
-
-1. **For TDC ADMET Benchmark Training:**
-The script `run_tdc_leaderboard.py` automatically utilizes `data_processor.py` to extract 3D coordinates, Morgan fingerprints (210-dim), and physical anchors. It caches the processed dataset as `cached_admet_22_with_fp.pt` in the data directory to accelerate subsequent runs.
-2. **For Virtual Screening (Broad Institute Data):**
-You must parse the raw `.txt` files first. Place the Broad Institute dataset files (`repo-sample-annotation-20240610.txt` and `repo-drug-annotation-20200324.txt`) in the `./data/` folder, then run:
-```bash
-python prepare_broad_repurposing_data.py
-
-```
-
-
-*Output: Generates `broad_screening_ready.csv`, which is required for Step 3.4.*
-
-### Step 3.2: Model Training from Scratch
-To train the model on the TDC leaderboard tasks using our 5-run, 5-fold cross-validation scheme:
+First, you need to clone the project repository from GitHub to your local machine. You can do this by running the following command in your terminal:
 
 ```bash
-python run_tdc_leaderboard.py --task bbb_martins --epochs 60 --batch_size 32
---task: Specify the task name (e.g., bbb_martins, caco2_wang, lipophilicity_astrazeneca).
+git clone https://github.com/KazeDog/scage.git
 ```
-Weights for each fold will be saved automatically in the ./result/<task_name>/ directory (e.g., best_fold1.pt).
 
-The training pipeline automatically caches the processed dataset as cached_admet_22_with_fp.pt in the ./data/ directory after the first run. If you encounter issues with data downloading or preprocessing, you can download the pre-packaged dataset cache and detailed dataset descriptions from our Google Drive repository: [GNN-ASE Dataset & Weights](https://drive.google.com/drive/folders/1MVYp9lC_13_B_eZ4yaoT3lbyhJtxB1ae?usp=drive_link). This folder contains all TDC benchmark datasets used in our experiments, pre-processed and ready for training.
+This command will create a copy of the   project in your current working directory.
 
-### Step 3.3: Direct Evaluation using Pre-trained Weights (Fast Track)
-For reviewers or researchers wishing to bypass the computationally expensive training process, pre-trained weights can be evaluated directly.
+### 2. Setting Up the Environment
 
-Ensure your trained weights are placed in the correct directory (e.g., ./result/bbb_martins/best_fold1.pt). We provide a dedicated script to load these weights and predict on any custom .csv file containing a smiles column:
+After cloning the project, the next step is to set up the project environment. This project uses Conda, a popular package and environment management system. To create the environment with all the required dependencies, navigate to the project directory and run:
 
 ```bash
-python test_model.py
+cd scage
+conda env create -f environment.yml
 ```
-(Note: Modify the TEST_DATA_CSV, MODEL_WEIGHT, and TASK variables inside test_model.py to point to your specific files).
 
-To skip training entirely, you can download the pre-trained model weights for all TDC benchmark tasks from our Google Drive repository: [GNN-ASE Dataset & Weights](https://drive.google.com/drive/folders/1MVYp9lC_13_B_eZ4yaoT3lbyhJtxB1ae?usp=drive_link). Place the downloaded .pt files into the corresponding ./result/<task_name>/ directories (e.g., ./result/bbb_martins/best_fold1.pt), and then run test_model.py or any of the experiment scripts directly.
+This command will read the environment.yml file and create a new Conda environment with the name specified in the file. It will also install all the dependencies listed in the file.
+For installing the algos, you should use
+```bash
+python setup.py build_ext --inplace
+``` 
 
-### Step 3.4: High-Throughput CNS Virtual Screening
 
-Once the data is prepared (Step 3.1) and the weights for `bbb_martins` and `pgp_broccatelli` are available in the `./result/` folder, execute the Central Nervous System (CNS) virtual screening:
+### 3. Activating the Environment
+
+Once the environment is created, you need to activate it. To do so, use the following command:
 
 ```bash
-python cns_screen.py
-
+conda activate scage
 ```
 
-This script computes the delta energy manifold trajectory alongside traditional classification thresholds to identify viable CNS candidates.
-*Output: `cns_manifold_screening.csv`.*
+Replace **scage** with the actual name of the environment, as specified in the **environment.yml** file.
 
----
 
-## 4. Reproducing Manuscript Figures (Experiments)
+## Pretraining
 
-We provide standalone scripts to reproduce every analytical figure presented in the manuscript. **All of these scripts bypass training and directly read the pre-trained weights from the `./result/` directory.**
 
-1. **Surrogate Calibration & Mechanism Alignment:**
+### 1. preparing dataset
+
+You can find the toy pretrain dataset in ``./data/pretrain``. 
+Preprocess dataset:
+
+
 ```bash
-python experiment_calibration.py
-
+python prepare_data.py --taskname pretrain --dataroot ./data/pretrain/pretrain1000.txt --datatarget ./data/pretrain/pretrain_data.pkl
 ```
+Then you can get the processed pretrain dataset. Also, we have stored all the data we used in ``./data``.
 
+### Note
 
-*Output:* `experiment_surrogate_calibration_merged.png` (Compares calibrated predictions and RDKit baselines).
-2. **Thermodynamic Information Flow (Sankey Diagram):**
+-  You can find the toy dataset in ``./data/pretrain``.
+
+### 2. Pretraining
+Usage:
 ```bash
-python experiment_sankey.py
+usage: pretrain.py [-h] [--dataroot DATAROOT] [--epochs EPOCHS] [--seed SEED] [--batch_size BATCH_SIZE] [--lr LR] [--weight_decay WEIGHT_DECAY] [--dataloader_num_workers DATALOADER_NUM_WORKERS]
+                   [--emdedding_dim EMDEDDING_DIM] [--hidden_dim HIDDEN_DIM] [--layer_num LAYER_NUM] [--num_heads NUM_HEADS] [--dist_bar DIST_BAR [DIST_BAR ...]]
+                   [--pretrain_task PRETRAIN_TASK [PRETRAIN_TASK ...]] [--gpus GPUS]
 
+parameters of pretraining SCAGE
+
+options:
+  -h, --help            show this help message and exit
+  --dataroot DATAROOT   data root
+  --epochs EPOCHS       number of total epochs to run (default: 100)
+  --seed SEED           seed (default: 8)
+  --batch_size BATCH_SIZE
+                        batch size (default: 40)
+  --lr LR               learning rate (default: 0.00005)
+  --weight_decay WEIGHT_DECAY
+                        weight decay of the optimizer (default: 0.0001)
+  --dataloader_num_workers DATALOADER_NUM_WORKERS
+                        number of processes loading the dataset (default: 24)
+  --emdedding_dim EMDEDDING_DIM
+                        embedding dimensions for atomic features (default: 512)
+  --hidden_dim HIDDEN_DIM
+                        hidden layer dimension in transformer (default: 256)
+  --layer_num LAYER_NUM
+                        number of transformer layers (default: 6)
+  --num_heads NUM_HEADS
+                        for controlling long attention spans (default: 16)
+  --dist_bar DIST_BAR [DIST_BAR ...]
+                        selecting distance bars
+  --pretrain_task PRETRAIN_TASK [PRETRAIN_TASK ...]
+                        selecting pretraining tasks
+  --gpus GPUS           gpu ids
 ```
-
-
-*Output:* Interactive `.html` and high-resolution `.png` Sankey diagrams mapping physical anchors to latent thermodynamic features.
-3. **Biological Boundary Constraints (Case A/B):**
+Commands for pretrain:
 ```bash
-python experiment_bio.py
-
+python pretrain.py --dataroot ./data/pretrain/pretrain_data.pkl \
+--epochs 100 \
+--seed 8 \
+--batch_size 40 \
+--lr 0.00005 \
+--weight_decay 0.0001 \
+--dataloader_num_workers 24 \
+--emdedding_dim 512 \
+--hidden_dim 256 \
+--layer_num 6 \
+--num_heads 16 --gpus 0
 ```
+## Finetuning
 
+### 1. finetune with pre-trained SCAGE
 
-*Output:* Generates scatter plots (`experiment_bio_A/B_scatter.png`) and statistical text boxes analyzing constraint violations.
-4. **Environment Affinity Visualization:**
+Pre-trained SCAGE has been placed in ``./weights/pretrain``. 
+You can find the processed molecular property prediction dataset and its scaffold split at ``./data/mpp``.
+Here we store the BBBP for testing purposes and you can download the total dataset [here](https://drive.google.com/file/d/11w5gG3wpER595AhroFRgGlBFD78njCzc/view?usp=drive_link).
+
+### 2. Finetuning
+You can then use ``finetune_mpp.py`` to fine-tune on the Molecular Properties Prediction dataset or ``finetune_cliff.py`` on the Activity Cliff dataset.
+Take ``finetune_mpp.py`` as an example.
+Usage:
 ```bash
-python experiment_env_visualization.py
+usage: finetune_mpp.py [-h] [--task TASK] [--dataroot DATAROOT] [--splitroot SPLITROOT] [--epochs EPOCHS] [--seed SEED] [--batch_size BATCH_SIZE] [--lr LR] [--weight_decay WEIGHT_DECAY] [--dropout DROPOUT]
+                       [--dataloader_num_workers DATALOADER_NUM_WORKERS] [--emdedding_dim EMDEDDING_DIM] [--hidden_dim HIDDEN_DIM] [--layer_num LAYER_NUM] [--num_heads NUM_HEADS]
+                       [--optim_type {adam,rms,sgd}] [--patience PATIENCE] [--dist_bar DIST_BAR [DIST_BAR ...]] [--gpus GPUS] [--ckpt CKPT]
 
+parameters of finetuning SCAGE
+
+options:
+  -h, --help            show this help message and exit
+  --task TASK           task name (default: bbbp)
+  --dataroot DATAROOT   data root
+  --splitroot SPLITROOT
+                        split root
+  --epochs EPOCHS       number of total epochs to run (default: 100)
+  --seed SEED           seed (default: 13)
+  --batch_size BATCH_SIZE
+                        batch size (default: 32)
+  --lr LR               learning rate (default: 0.00005)
+  --weight_decay WEIGHT_DECAY
+                        weight decay of the optimizer (default: 0.0001)
+  --dropout DROPOUT     dropout rate (default: 0.1)
+  --dataloader_num_workers DATALOADER_NUM_WORKERS
+                        number of processes loading the dataset (default: 4)
+  --emdedding_dim EMDEDDING_DIM
+                        embedding dimensions for atomic features (default: 512)
+  --hidden_dim HIDDEN_DIM
+                        hidden layer dimension in transformer (default: 256)
+  --layer_num LAYER_NUM
+                        number of transformer layers (default: 6)
+  --num_heads NUM_HEADS
+                        for controlling long attention spans (default: 16)
+  --optim_type {adam,rms,sgd}
+                        optimizer type (default: adam)
+  --patience PATIENCE   patience for early stopping (default: 10)
+  --dist_bar DIST_BAR [DIST_BAR ...]
+                        selecting distance bars
+  --gpus GPUS           gpu ids
+  --ckpt CKPT           checkpoint path
 ```
-
-
-*Output:* Generates radar charts and split-violin plots demonstrating learned affinities across macroscopic environments (e.g., Water, Lipid, Blood).
-5. **Interpretability & Toxicophore Recovery:**
+Commands for pretrain:
 ```bash
-python experiment_explaination.py
-
+python finetune_mpp.py --task bbbp \
+--dataroot ./data/mpp/pkl \
+--splitroot ./data/mpp/split/
 ```
-
-
-*Output:* `experiment_attention_cross_system.png` mapping Atom-level AUROC and deletion test curves.
-6. **Candidate Mechanism Mapping:**
+And you can also use the following command to finetune on the Activity Cliff dataset.
 ```bash
-python experiment_radar_visualization.py
+usage: finetune_cliff.py [-h] [--task TASK] [--dataroot DATAROOT] [--cliff_closs] [--epochs EPOCHS] [--seed SEED] [--batch_size BATCH_SIZE] [--lr LR] [--weight_decay WEIGHT_DECAY] [--dropout DROPOUT]
+                         [--dataloader_num_workers DATALOADER_NUM_WORKERS] [--emdedding_dim EMDEDDING_DIM] [--hidden_dim HIDDEN_DIM] [--layer_num LAYER_NUM] [--num_heads NUM_HEADS]
+                         [--optim_type {adam,rms,sgd}] [--dist_bar DIST_BAR [DIST_BAR ...]] [--gpus GPUS] [--ckpt CKPT]
 
+parameters of finetuning SCAGE on Activity cliffs datasets
+
+options:
+  -h, --help            show this help message and exit
+  --task TASK           task name (default: CHEMBL1862_Ki)
+  --dataroot DATAROOT   data root
+  --cliff_closs         add active cliff classification tasks
+  --epochs EPOCHS       number of total epochs to run (default: 100)
+  --seed SEED           seed (default: 8)
+  --batch_size BATCH_SIZE
+                        batch size (default: 64)
+  --lr LR               learning rate (default: 0.0005)
+  --weight_decay WEIGHT_DECAY
+                        weight decay of the optimizer (default: 0.0001)
+  --dropout DROPOUT     dropout rate (default: 0.1)
+  --dataloader_num_workers DATALOADER_NUM_WORKERS
+                        number of processes loading the dataset (default: 4)
+  --emdedding_dim EMDEDDING_DIM
+                        embedding dimensions for atomic features (default: 512)
+  --hidden_dim HIDDEN_DIM
+                        hidden layer dimension in transformer (default: 256)
+  --layer_num LAYER_NUM
+                        number of transformer layers (default: 6)
+  --num_heads NUM_HEADS
+                        for controlling long attention spans (default: 16)
+  --optim_type {adam,rms,sgd}
+                        optimizer type (default: adam)
+  --dist_bar DIST_BAR [DIST_BAR ...]
+                        selecting distance bars
+  --gpus GPUS           gpu ids
+  --ckpt CKPT           checkpoint path
+```
+
+For the Activity Cliff dataset, you can use the following command:
+```bash
+python finetune_cliff.py --task CHEMBL1862_Ki \
+--dataroot ./data/cliff/cliff_pkl \
 ```
 
 
-*Output:* Generates separated mechanism component charts for specific target candidates (e.g., Dyphylline vs. FK-33-824).
+## Evaluation
+To ensure the reproducibility of SCAGE, we provided finetuned models for 9 MPP datasets, including:
+- [BACE](https://drive.google.com/file/d/1th00Tj5KfxVjkZbxNlybJAsu9KhQNlDt/view?usp=drive_link)
+- [BBBP](https://drive.google.com/file/d/1LDFMuL6vQC7OMK_tBbrs4k-PkoU_JSF5/view?usp=drive_link)
+- [ClinTox](https://drive.google.com/file/d/1w4e0egF8qkq4GjXRvh5sNZvW032u5dDp/view?usp=drive_link)
+- [Tox21](https://drive.google.com/file/d/13WDSy64yfAPXu7NNPFmsv0pB2yheBZKX/view?usp=drive_link)
+- [ToxCast](https://drive.google.com/file/d/1CWtBprHT5FMdUaFVuk7hMbqFlpItOtW4/view?usp=drive_link)
+- [SIDER](https://drive.google.com/file/d/1kAx3llo5-QryN_aqO9073YvUHMYJ_I6f/view?usp=drive_link)
+- [ESOL](https://drive.google.com/file/d/1H4vZ1trjlQ9Djk8_MHvlxbLDDWlvCXKI/view?usp=drive_link)
+- [FreeSolv](https://drive.google.com/file/d/1QJxn34BQDwJkIUIlwm1lJ2518zVbzOPU/view?usp=drive_link)
+- [Lipophilicity](https://drive.google.com/file/d/1iGhIvI5o1QCdWUbGHk5qhgLGr2uQkzae/view?usp=drive_link)
 
----
+We also provide finetuned models for the 30 [active cliff datasets](https://drive.google.com/file/d/1-i_HhCE2OjALzJFEn7lGU6hFzajQNh0s/view?usp=drive_link).<br>
+You can download these models and place them in the corresponding directory under ``.weights/``.
 
-## License & Citation
+You can evaluate the finetuned model by using the following command:
+```bash
+usage: evaluate_mpp.py [-h] [--task TASK] [--dataroot DATAROOT] [--splitroot SPLITROOT] [--batch_size BATCH_SIZE] [--dataloader_num_workers DATALOADER_NUM_WORKERS] [--gpus GPUS]
 
-If you utilize GNN-ASE / MFEF or parts of this codebase in your research, please cite our Nature Communications publication appropriately. For any queries relating to execution, data processing, or hyperparameter details, please open an issue in the repository.
+Evaluation of SCAGE
 
+options:
+  -h, --help            show this help message and exit
+  --task TASK           task name (default: bbbp)
+  --dataroot DATAROOT   data root
+  --splitroot SPLITROOT
+                        split root
+  --batch_size BATCH_SIZE
+                        batch size (default: 32)
+  --dataloader_num_workers DATALOADER_NUM_WORKERS
+                        number of processes loading the dataset (default: 4)
+  --gpus GPUS           gpu ids
+ ```
+For example:
+```bash
+python evaluate_mpp.py --task bbbp \
+--dataroot ./data/mpp/pkl \
+--splitroot ./data/mpp/split/
 ```
 
-```# GNN-ASE
+## Training details
+During the pretraining phase, our model requires approximately 30 hours to train on two Tesla A100 GPUs, 
+with a batch size of 16, 6 model layers, and a hidden layer dimensionality of 512. 
+
+The finetuning time depends on the dataset; an example training log is provided in the ``./log.txt`` file.
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
