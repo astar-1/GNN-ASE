@@ -59,6 +59,7 @@ class GnnNode(nn.Module):
         h = self.atom_encoder(x)
         h_list = [h]
 
+        # 处理 feat_3d 的维度：如果3维，则转换为 flat 形式
         if feat_3d is not None:
             if feat_3d.dim() == 3:
                 B, N_max, D = feat_3d.shape
