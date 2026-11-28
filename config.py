@@ -5,7 +5,7 @@ from typing import Dict, Tuple, List, Any
 import torch
 
 # ==========================================
-# 1. Physical Environments Definition
+# 1. Physical Environments
 # ==========================================
 ENV_WATER = 0
 ENV_LIPO = 1
@@ -16,8 +16,11 @@ ENV_START = 5
 ENV_TOX = 6
 ENV_BINDING = 7
 
+# Explicitly define the total number of environments (0-7)
+NUM_ENVIRONMENTS = 8
+
 # ==========================================
-# 2. Task Types Definition (22 Tasks)
+# 2. Task Types (22 Tasks)
 # ==========================================
 TASK_TYPES: Dict[str, str] = {
     'clearance_microsome_az': 'regression',
@@ -45,7 +48,7 @@ TASK_TYPES: Dict[str, str] = {
 }
 
 # ==========================================
-# 3. Task -> Environment Mapping
+# 3. Task to Environment Mapping
 # ==========================================
 TASK_MAP = {
     'solubility_aqsoldb': (ENV_START, ENV_WATER),
@@ -57,8 +60,6 @@ TASK_MAP = {
     'bbb_martins': (ENV_BLOOD, ENV_LIPO),
     'ppbr_az': (ENV_BLOOD, ENV_BINDING),
     'vdss_lombardo': (ENV_BLOOD, ENV_LIPO),
-    'clearance_microsome_az': (ENV_BLOOD, ENV_META),
-    'clearance_hepatocyte_az': (ENV_BLOOD, ENV_META),
     'half_life_obach': (ENV_BLOOD, ENV_META),
     'cyp2c9_veith': (ENV_BLOOD, ENV_BINDING),
     'cyp2d6_veith': (ENV_BLOOD, ENV_BINDING),
@@ -66,34 +67,29 @@ TASK_MAP = {
     'cyp2c9_substrate_carbonmangels': (ENV_BLOOD, ENV_META),
     'cyp2d6_substrate_carbonmangels': (ENV_BLOOD, ENV_META),
     'cyp3a4_substrate_carbonmangels': (ENV_BLOOD, ENV_META),
+    'clearance_hepatocyte_az': (ENV_BLOOD, ENV_META),
+    'clearance_microsome_az': (ENV_BLOOD, ENV_META),
     'ld50_zhu': (ENV_BLOOD, ENV_TOX),
     'dili': (ENV_BLOOD, ENV_TOX),
     'herg': (ENV_BLOOD, ENV_TOX),
     'ames': (ENV_WATER, ENV_TOX),
 }
 
-CAUSAL_PATHS: List[Tuple[int, ...]] = [
-    (ENV_START, ENV_WATER, ENV_LIPO),
-    (ENV_START, ENV_WATER, ENV_BLOOD),
-    (ENV_WATER, ENV_BLOOD, ENV_META),
-    (ENV_WATER, ENV_BLOOD, ENV_TOX),
-]
-
 # ==========================================
-# 4. Global Model and Training Configs
+# 4. Global Model and Training Configuration
 # ==========================================
 class ModelConfig:
     IN_FEAT = 37
     ENCODER_TYPE = 'E3GNN'
-    # hidden_dim and num_layers are controlled via CLI in train.py
+    # hidden_dim and num_layers are controlled by CLI in train.py
 
 class TrainingConfig:
     BATCH_SIZE = 16
     ACCUMULATION_STEPS = 4
-    DEVICE = 'cuda:2' if torch.cuda.is_available() else 'cpu'
+    DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
     DROPOUT = 0.5
 
-# Default Fallback Parameters
+# Global fallback parameters
 DEFAULT_PARAMS = {
     'lr': 1e-4,
     'weight_decay': 1e-3,
@@ -103,11 +99,14 @@ DEFAULT_PARAMS = {
     'head_depth': 2,
     'gamma': 2.0,
     'phys_weight': 0.1,
+    'bio_weight': 0.05,
+    'constraint_mode': 'basic',
     'aux_tasks': [],
+    'evidence_weight': 0.01,
 }
 
 # ==========================================
-# 5. Domain Adaptive Hyperparameters Table
+# 5. Domain Adaptive Parameters
 # ==========================================
 TASK_SPECIFIC_PARAMS = {
     'lipophilicity_astrazeneca': {
@@ -120,6 +119,7 @@ TASK_SPECIFIC_PARAMS = {
         'loss_type': 'mse',
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'physics_only',
         'aux_tasks': [],
     },
     'solubility_aqsoldb': {
@@ -133,6 +133,7 @@ TASK_SPECIFIC_PARAMS = {
         'loss_type': 'huber',
         'disable_uncertainty': True,
         'phys_weight': 0.1,
+        'constraint_mode': 'basic',
         'aux_tasks': ['lipophilicity_astrazeneca'],
     },
     'ppbr_az': {
@@ -146,6 +147,7 @@ TASK_SPECIFIC_PARAMS = {
         'loss_type': 'huber',
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'basic',
         'aux_tasks': ['lipophilicity_astrazeneca', 'vdss_lombardo'],
     },
     'caco2_wang': {
@@ -159,6 +161,7 @@ TASK_SPECIFIC_PARAMS = {
         'loss_type': 'huber',
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'absorption',
         'aux_tasks': ['hia_hou'],
     },
     'hia_hou': {
@@ -172,6 +175,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 0.0,
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'absorption',
         'aux_tasks': ['solubility_aqsoldb', 'caco2_wang', 'lipophilicity_astrazeneca'],
     },
     'bioavailability_ma': {
@@ -184,6 +188,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 0.0,
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'absorption',
         'aux_tasks': ['hia_hou', 'bbb_martins', 'lipophilicity_astrazeneca'],
     },
     'pgp_broccatelli': {
@@ -210,6 +215,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 0.0,
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'cns_focused',
         'aux_tasks': ['lipophilicity_astrazeneca', 'hia_hou'],
     },
     'clearance_microsome_az': {
@@ -223,6 +229,7 @@ TASK_SPECIFIC_PARAMS = {
         'loss_type': 'huber',
         'disable_uncertainty': True,
         'phys_weight': 0.3,
+        'constraint_mode': 'liver_metabolism',
         'aux_tasks': ['lipophilicity_astrazeneca', 'ppbr_az'],
     },
     'clearance_hepatocyte_az': {
@@ -235,6 +242,7 @@ TASK_SPECIFIC_PARAMS = {
         'loss_type': 'huber',
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'liver_metabolism',
         'aux_tasks': ['clearance_microsome_az', 'caco2_wang', 'lipophilicity_astrazeneca'],
     },
     'half_life_obach': {
@@ -248,6 +256,7 @@ TASK_SPECIFIC_PARAMS = {
         'loss_type': 'huber',
         'disable_uncertainty': True,
         'phys_weight': 0.12,
+        'constraint_mode': 'liver_metabolism',
         'aux_tasks': ['vdss_lombardo', 'lipophilicity_astrazeneca'],
     },
     'vdss_lombardo': {
@@ -261,6 +270,7 @@ TASK_SPECIFIC_PARAMS = {
         'loss_type': 'huber',
         'disable_uncertainty': False,
         'phys_weight': 0.08,
+        'constraint_mode': 'basic',
         'aux_tasks': ['ppbr_az', 'lipophilicity_astrazeneca'],
     },
     'cyp2c9_veith': {
@@ -274,6 +284,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 0.0,
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'liver_metabolism',
         'aux_tasks': ['cyp3a4_veith', 'cyp2d6_veith', 'lipophilicity_astrazeneca'],
     },
     'cyp2d6_veith': {
@@ -287,6 +298,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 0.0,
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'basic',
         'aux_tasks': ['cyp3a4_veith', 'cyp2c9_veith'],
     },
     'cyp3a4_veith': {
@@ -300,6 +312,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 0.0,
         'disable_uncertainty': False,
         'phys_weight': 0.05,
+        'constraint_mode': 'liver_metabolism',
         'aux_tasks': ['cyp2c9_veith', 'cyp2d6_veith', 'lipophilicity_astrazeneca'],
     },
     'cyp2c9_substrate_carbonmangels': {
@@ -313,6 +326,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 1.5,
         'disable_uncertainty': True,
         'phys_weight': 0.1,
+        'constraint_mode': 'basic',
         'aux_tasks': ['cyp2d6_substrate_carbonmangels', 'cyp3a4_substrate_carbonmangels'],
     },
     'cyp2d6_substrate_carbonmangels': {
@@ -339,6 +353,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 0.0,
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'liver_metabolism',
         'aux_tasks': ['cyp3a4_veith', 'lipophilicity_astrazeneca'],
     },
     'herg': {
@@ -352,6 +367,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 0.0,
         'disable_uncertainty': False,
         'phys_weight': 0.08,
+        'constraint_mode': 'toxicity',
         'aux_tasks': ['lipophilicity_astrazeneca', 'bbb_martins'],
     },
     'dili': {
@@ -365,6 +381,7 @@ TASK_SPECIFIC_PARAMS = {
         'gamma': 0.0,
         'disable_uncertainty': False,
         'phys_weight': 0.1,
+        'constraint_mode': 'toxicity',
         'aux_tasks': ['herg'],
     },
     'ames': {
@@ -376,6 +393,7 @@ TASK_SPECIFIC_PARAMS = {
         'head_depth': 5,
         'gamma': 0.0,
         'phys_weight': 0.1,
+        'constraint_mode': 'basic',
         'aux_tasks': ['dili', 'ld50_zhu'],
     },
     'ld50_zhu': {
@@ -388,13 +406,16 @@ TASK_SPECIFIC_PARAMS = {
         'loss_type': 'huber',
         'disable_uncertainty': True,
         'phys_weight': 0.1,
+        'constraint_mode': 'toxicity',
         'aux_tasks': ['ames', 'dili', 'herg'],
     },
 }
 
+
 def get_task_params(task_name: str) -> Dict[str, Any]:
-    """Get final hyperparameters for a specific task"""
+    """Get the final hyperparameter configuration for a task."""
     params = DEFAULT_PARAMS.copy()
     if task_name in TASK_SPECIFIC_PARAMS:
         params.update(TASK_SPECIFIC_PARAMS[task_name])
+
     return params
