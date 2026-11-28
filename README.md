@@ -93,8 +93,11 @@ Several scripts include machine-specific defaults. Edit those settings or pass t
 
 ## 4. Data and pretrained models
 📢 Data and Weights Download
+
 All datasets and model weights for this project are hosted on Google Drive. You can access them via the link below:
-👉 Download Data and Weights (Google Drive)
+
+👉 Download Data and Weights ([Google Drive](https://drive.google.com/drive/folders/1ABFavPXsHkZ0V-M1nC6SbLXCLNX0_uRE?usp=drive_link))
+
 (Note: Since the weights are quite large (~50GB), we highly recommend using the Google Drive desktop client or tools like rclone to ensure a stable download.)
 
 TDC benchmarks
