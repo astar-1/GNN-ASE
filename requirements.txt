@@ -1,0 +1,24 @@
+# Core Deep Learning & Graph Neural Networks
+torch==2.5.1
+torch-geometric==2.7.0
+
+# Chemistry & Bioinformatics
+rdkit==2023.9.6
+PyTDC==1.1.15
+
+# Scientific Computing & Data Processing
+numpy==1.26.4
+pandas==2.3.3
+scipy==1.15.3
+scikit-learn==1.7.2
+
+# Visualization & Plotting
+matplotlib==3.7.5
+seaborn==0.13.2
+upsetplot==0.9.0
+Pillow==11.3.0
+pycirclize==1.10.1
+
+# Machine Learning Baselines & Utilities
+xgboost==3.2.0
+tqdm==4.67.1
