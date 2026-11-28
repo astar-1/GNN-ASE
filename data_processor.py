@@ -1,3 +1,4 @@
+# data_processor.py
 import os
 import torch
 import pandas as pd
@@ -6,19 +7,11 @@ from rdkit import Chem
 from rdkit.Chem import Descriptors, AllChem
 from torch.utils.data import Dataset
 from tqdm import tqdm
-import traceback
 
-# Import config
-try:
-    from config import TASK_MAP
-    from utils import CLASSIFICATION_TASKS
-except ImportError:
-    print("[Error] config.py or utils.py not found in current directory.")
-    TASK_MAP = {}
-    CLASSIFICATION_TASKS = {}
+import config as cfg
 
 # =========================================================================
-# 1. Physics Constants & Helper Functions (Keep unchanged)
+# 1. Physics Constants & Helper Functions
 # =========================================================================
 ATOM_PROP_MAP = {
     'H': (2.20, 13.60, 0, 0), 'He': (0.00, 24.59, 0, 1),
@@ -47,6 +40,7 @@ ATOM_PROP_MAP = {
 }
 PT = Chem.GetPeriodicTable()
 
+
 def get_period(z):
     if z <= 2: return 1
     if z <= 10: return 2
@@ -55,6 +49,7 @@ def get_period(z):
     if z <= 54: return 5
     if z <= 86: return 6
     return 7
+
 
 def get_atom_features(atom: Chem.Atom) -> list:
     symbol = atom.GetSymbol()
@@ -84,7 +79,8 @@ def get_atom_features(atom: Chem.Atom) -> list:
     v.append(atom.GetDegree() / 6.0)
 
     block_vec = [0, 0, 0, 0]
-    if 0 <= int(block) <= 3: block_vec[int(block)] = 1
+    if 0 <= int(block) <= 3:
+        block_vec[int(block)] = 1
     v.extend(block_vec)
 
     chg = atom.GetFormalCharge()
@@ -100,7 +96,8 @@ def get_atom_features(atom: Chem.Atom) -> list:
         Chem.HybridizationType.SP3: 2, Chem.HybridizationType.SP3D: 3,
         Chem.HybridizationType.SP3D2: 4
     }
-    if hyb in hyb_map: hyb_vec[hyb_map[hyb]] = 1
+    if hyb in hyb_map:
+        hyb_vec[hyb_map[hyb]] = 1
     v.extend(hyb_vec)
 
     v.append(float(atom.GetIsAromatic()))
@@ -123,7 +120,7 @@ def get_atom_features(atom: Chem.Atom) -> list:
             v.extend([0.0, 1.0])
         else:
             v.extend([0.0, 0.0])
-    except:
+    except Exception:
         v.extend([0.0, 0.0])
 
     if atom.HasProp('_ChiralityPossible'):
@@ -132,6 +129,7 @@ def get_atom_features(atom: Chem.Atom) -> list:
         v.append(0.0)
 
     return v
+
 
 def get_3d_coordinates(mol):
     mol_3d = Chem.AddHs(mol)
@@ -148,7 +146,7 @@ def get_3d_coordinates(mol):
     if res == 0:
         try:
             AllChem.MMFFOptimizeMolecule(mol_3d)
-        except:
+        except Exception:
             pass
 
     mol_3d = Chem.RemoveHs(mol_3d)
@@ -158,6 +156,7 @@ def get_3d_coordinates(mol):
         pos = conf.GetAtomPosition(i)
         coords.append([pos.x, pos.y, pos.z])
     return torch.tensor(coords, dtype=torch.float)
+
 
 def get_bond_features(bond: Chem.Bond) -> list:
     bt = bond.GetBondType()
@@ -170,6 +169,7 @@ def get_bond_features(bond: Chem.Bond) -> list:
         bond.IsInRing()
     ]
     return [float(f) for f in bond_feats]
+
 
 def get_graph_structure(mol):
     edge_indices = []
@@ -188,49 +188,50 @@ def get_graph_structure(mol):
     edge_attr = torch.tensor(edge_attrs, dtype=torch.float)
     return edge_index, edge_attr
 
+
 def calculate_physical_anchors(mol):
-    """
-    Calculate the 5-dimensional intrinsic physical and chemical anchor points of the molecule
-    """
+    """Calculates the 5-dimensional intrinsic physicochemical anchors."""
     if mol is None:
         return [0.0] * 5
     try:
         mr = Descriptors.MolMR(mol) / 10.0
-    except:
+    except Exception:
         mr = 0.0
     try:
         tpsa = Descriptors.TPSA(mol) / 40.0
-    except:
+    except Exception:
         tpsa = 0.0
     try:
         hbd = float(Descriptors.NumHDonors(mol))
-    except:
+    except Exception:
         hbd = 0.0
     try:
         hba = float(Descriptors.NumHAcceptors(mol)) / 2.0
-    except:
+    except Exception:
         hba = 0.0
     try:
         vol = Descriptors.LabuteASA(mol) / 100.0
-    except:
+    except Exception:
         vol = 0.0
     return [mr, tpsa, hbd, hba, vol]
 
+
 # =========================================================================
-# 2. New: Generate 210-dimensional Morgan fingerprint
+# 2. Morgan Fingerprint Generation
 # =========================================================================
 def get_morgan_fingerprint(mol, radius=2, nBits=210):
-    """Generate a fixed-length Morgan fingerprint (ECFP-like)"""
+    """Generates a fixed-length Morgan fingerprint (ECFP-like)."""
     if mol is None:
         return [0.0] * nBits
     try:
         fp = AllChem.GetMorganFingerprintAsBitVect(mol, radius, nBits=nBits)
         return list(map(float, fp.ToBitString()))
-    except:
+    except Exception:
         return [0.0] * nBits
 
+
 # =========================================================================
-# 3. Dataset & Collate (Includes fp)
+# 3. Dataset & Collate
 # =========================================================================
 class MFEFADMETDataset(Dataset):
     def __init__(self, df, tasks):
@@ -243,21 +244,24 @@ class MFEFADMETDataset(Dataset):
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
         atom_features = torch.tensor(row['atom_features'], dtype=torch.float)
+
         coordinates = row['coordinates']
         if not isinstance(coordinates, torch.Tensor):
             coordinates = torch.tensor(coordinates, dtype=torch.float)
+
         edge_index = row['edge_index']
         if not isinstance(edge_index, torch.Tensor):
             edge_index = torch.tensor(edge_index, dtype=torch.long)
+
         edge_attr = row['edge_attr']
         if not isinstance(edge_attr, torch.Tensor):
             edge_attr = torch.tensor(edge_attr, dtype=torch.float)
+
         anchors = torch.tensor(row['anchors'], dtype=torch.float) if 'anchors' in row else torch.tensor([0.0] * 5)
 
-        # [New] Read fingerprint
         fp = row.get('fp')
         if fp is None:
-            # Fallback: If there is no fingerprint in the cache, generate it in real-time
+            # Fallback: generate fingerprint on-the-fly if missing in cache
             mol = Chem.MolFromSmiles(row.get('smiles', row.get('SMILES')))
             fp = get_morgan_fingerprint(mol)
         if not isinstance(fp, torch.Tensor):
@@ -277,7 +281,7 @@ class MFEFADMETDataset(Dataset):
             'edge_index': edge_index,
             'edge_attr': edge_attr,
             'anchors': anchors,
-            'fp': fp,                     # [New]
+            'fp': fp,
             'labels': labels
         }
 
@@ -290,7 +294,7 @@ def pad_collate_fn(batch):
 
     gin_x, gin_ei, gin_ea, gin_batch = [], [], [], []
     batch_anchors = []
-    batch_fp = []                         # [New] Collect fingerprint
+    batch_fp = []
     current_node_offset = 0
 
     tasks = batch[0]['labels'].keys()
@@ -299,9 +303,11 @@ def pad_collate_fn(batch):
 
     for i, item in enumerate(batch):
         n = item['atom_features'].shape[0]
+
         f_pad = torch.zeros(max_atoms, feat_dim)
         f_pad[:n] = item['atom_features']
         batch_atom_pad.append(f_pad)
+
         c_pad = torch.zeros(max_atoms, 3)
         c_pad[:n] = item['coordinates']
         batch_coord_pad.append(c_pad)
@@ -311,8 +317,9 @@ def pad_collate_fn(batch):
         gin_ea.append(item['edge_attr'])
         gin_batch.append(torch.full((n,), i, dtype=torch.long))
         current_node_offset += n
+
         batch_anchors.append(item['anchors'])
-        batch_fp.append(item['fp'])        # [New]
+        batch_fp.append(item['fp'])
 
         for t, v in item['labels'].items():
             if np.isnan(v):
@@ -328,54 +335,59 @@ def pad_collate_fn(batch):
     gin_data = (torch.cat(gin_x, 0), gin_ei_cat, gin_ea_cat, torch.cat(gin_batch, 0))
 
     anchors_tensor = torch.stack(batch_anchors)
-    fp_tensor = torch.stack(batch_fp)        # [New] Shape (batch_size, 210)
+    fp_tensor = torch.stack(batch_fp)
 
     labels_tensor = {k: torch.tensor(v, dtype=torch.float) for k, v in batch_labels.items()}
     masks_tensor = {k: torch.tensor(v, dtype=torch.float) for k, v in batch_masks.items()}
 
-    return {'painn_data': painn_data, 'gin_data': gin_data, 'anchors': anchors_tensor, 'fp': fp_tensor}, labels_tensor, masks_tensor
+    return {'painn_data': painn_data, 'gin_data': gin_data, 'anchors': anchors_tensor,
+            'fp': fp_tensor}, labels_tensor, masks_tensor
+
 
 # =========================================================================
-# 4. Main Processing Logic (Add fingerprint generation)
+# 4. Main Processing Logic
 # =========================================================================
 def process_raw_csv(csv_path):
     print(f"Processing Dataset: {csv_path}")
     df = pd.read_csv(csv_path)
 
-    active_tasks = [t for t in TASK_MAP.keys() if t in df.columns]
+    active_tasks = [t for t in cfg.TASK_MAP.keys() if t in df.columns]
     print(f"-> Found {len(active_tasks)} active tasks in CSV.")
 
-    env_map = {t: TASK_MAP[t] for t in active_tasks}
+    env_map = {t: cfg.TASK_MAP[t] for t in active_tasks}
     task_types = {}
     for t in active_tasks:
-        if t in CLASSIFICATION_TASKS:
+        if cfg.TASK_TYPES.get(t) == 'classification':
             task_types[t] = 'classification'
         else:
             task_types[t] = 'regression'
 
-    max_env_idx = max([max(pair) for pair in env_map.values()]) if env_map else 8
+    max_env_idx = max([max(pair) for pair in env_map.values()]) if env_map else cfg.NUM_ENVIRONMENTS - 1
     num_envs = max_env_idx + 1
 
     new_rows = []
     max_atoms = 0
 
-    print(f"-> Starting 3D & Graph & Fingerprint generation for {len(df)} molecules...")
+    print(f"-> Starting 3D, Graph & Fingerprint generation for {len(df)} molecules...")
 
     for idx, row in tqdm(df.iterrows(), total=len(df), desc="Gen 3D/Graph/Fingerprint"):
         smiles = row.get('smiles', row.get('SMILES'))
-        if not smiles or pd.isna(smiles): continue
+        if not smiles or pd.isna(smiles):
+            continue
 
         try:
             mol = Chem.MolFromSmiles(smiles)
-            if not mol: continue
+            if not mol:
+                continue
 
             coordinates = get_3d_coordinates(mol)
             atom_features = np.array([get_atom_features(a) for a in mol.GetAtoms()], dtype=np.float32)
             edge_index, edge_attr = get_graph_structure(mol)
             anchors = calculate_physical_anchors(mol)
-            fp = get_morgan_fingerprint(mol)          # [New] Fingerprint
+            fp = get_morgan_fingerprint(mol)
 
-            if atom_features.shape[0] == 0: continue
+            if atom_features.shape[0] == 0:
+                continue
             max_atoms = max(max_atoms, atom_features.shape[0])
 
             new_row = row.to_dict()
@@ -384,7 +396,7 @@ def process_raw_csv(csv_path):
             new_row['edge_index'] = edge_index
             new_row['edge_attr'] = edge_attr
             new_row['anchors'] = anchors
-            new_row['fp'] = fp                         # [New] Fingerprint column
+            new_row['fp'] = fp
             new_rows.append(new_row)
 
         except Exception as e:
@@ -395,6 +407,7 @@ def process_raw_csv(csv_path):
     final_df = pd.DataFrame(new_rows)
     print(f"-> Successfully processed {len(final_df)} valid molecules (Master Set).")
     return final_df, env_map, num_envs, task_types, max_atoms
+
 
 def preprocess_and_merge_data(root_path, cache_name="cached_admet_master.pt"):
     target_path = os.path.join(root_path, cache_name)
